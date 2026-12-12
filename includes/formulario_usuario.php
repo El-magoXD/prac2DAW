@@ -1,14 +1,13 @@
 <?php
 /**
- * Práctica 9 - Formulario común para registro de nuevo usuario y visualización/modificación de "Mis datos"
- * (Pág. 9 del enunciado: aislar ambos formularios en un único fichero para compartir validaciones).
+ * Práctica 9 y 10 - Formulario común para registro de nuevo usuario y visualización/modificación de "Mis datos".
+ * Las validaciones de HTML y JS están desactivadas para comprobar correctamente las validaciones de PHP.
  */
 $modoActual = $modoFormularioUsuario ?? 'registro';
 $esMisDatos = ($modoActual === 'mis_datos');
+$accionFormulario = $esMisDatos ? 'mis-datos-respuesta.php' : 'register-response.php';
 
 $usuarioPrevio = $valoresUsuario['usuario'] ?? '';
-$passwordPrevio = $valoresUsuario['password'] ?? '';
-$password2Previo = $valoresUsuario['password2'] ?? '';
 $emailPrevio = $valoresUsuario['email'] ?? '';
 $sexoPrevio = (string) ($valoresUsuario['sexo'] ?? '');
 $fechaPrevio = $valoresUsuario['fecha-nacimiento'] ?? '';
@@ -19,9 +18,27 @@ $fotoActualUsuario = $valoresUsuario['foto_actual'] ?? '';
 $errUsuario = $erroresUsuario['err_usuario'] ?? '';
 $errPassword = $erroresUsuario['err_password'] ?? '';
 $errPassword2 = $erroresUsuario['err_password2'] ?? '';
-$mensajesError = $erroresUsuario['mensajes'] ?? array_values(array_filter([$errUsuario, $errPassword, $errPassword2]));
+$errPasswordActual = $erroresUsuario['err_password_actual'] ?? '';
+$errEmail = $erroresUsuario['err_email'] ?? '';
+$errSexo = $erroresUsuario['err_sexo'] ?? '';
+$errFecha = $erroresUsuario['err_fecha'] ?? '';
+$errCiudad = $erroresUsuario['err_ciudad'] ?? '';
+$errPais = $erroresUsuario['err_pais'] ?? '';
+$errFoto = $erroresUsuario['err_foto'] ?? '';
+$mensajesError = $erroresUsuario['mensajes'] ?? array_values(array_filter([
+    $errUsuario,
+    $errPassword,
+    $errPassword2,
+    $errPasswordActual,
+    $errEmail,
+    $errSexo,
+    $errFecha,
+    $errCiudad,
+    $errPais,
+    $errFoto,
+]));
 ?>
-      <form action="register-response.php" method="post" novalidate>
+      <form action="<?= e($accionFormulario) ?>" method="post" enctype="multipart/form-data" novalidate>
         <input type="hidden" name="modo_formulario" value="<?= e($modoActual) ?>" />
 <?php if (!empty($mensajesError)): ?>
         <div class="resumen-errores" role="alert">
@@ -46,34 +63,41 @@ $mensajesError = $erroresUsuario['mensajes'] ?? array_values(array_filter([$errU
               value="<?= e($usuarioPrevio) ?>"
               class="<?= $errUsuario !== '' ? 'campo-error' : '' ?>"
             />
-            <small>De 3 a 15 caracteres (letras sin tildes/ñ y números; no puede empezar por número).</small>
+            <small>De 3 a 15 caracteres (letras inglesas y números; no puede empezar por número).</small>
 <?php if ($errUsuario !== ''): ?>
             <span class="mensaje-error" role="alert"><?= e($errUsuario) ?></span>
 <?php endif; ?>
           </p>
 
           <p>
-            <label for="password" class="<?= $errPassword !== '' ? 'etiqueta-error' : '' ?>">Contraseña (*):</label>
+            <label for="password" class="<?= $errPassword !== '' ? 'etiqueta-error' : '' ?>">
+              <?= $esMisDatos ? 'Nueva contraseña:' : 'Contraseña (*):' ?>
+            </label>
             <input
               type="password"
               id="password"
               name="password"
-              value="<?= e($passwordPrevio) ?>"
+              value=""
               class="<?= $errPassword !== '' ? 'campo-error' : '' ?>"
             />
-            <small>De 6 a 15 caracteres (letras, números, - y _). Debe incluir mayúscula, minúscula y número.</small>
+            <small>
+              De 6 a 15 caracteres (letras inglesas, números, - y _). Debe incluir mayúscula, minúscula y número.
+              <?= $esMisDatos ? ' Déjalo vacío si no deseas cambiar tu contraseña.' : '' ?>
+            </small>
 <?php if ($errPassword !== ''): ?>
             <span class="mensaje-error" role="alert"><?= e($errPassword) ?></span>
 <?php endif; ?>
           </p>
 
           <p>
-            <label for="password2" class="<?= $errPassword2 !== '' ? 'etiqueta-error' : '' ?>">Repetir contraseña (*):</label>
+            <label for="password2" class="<?= $errPassword2 !== '' ? 'etiqueta-error' : '' ?>">
+              <?= $esMisDatos ? 'Repetir nueva contraseña:' : 'Repetir contraseña (*):' ?>
+            </label>
             <input
               type="password"
               id="password2"
               name="password2"
-              value="<?= e($password2Previo) ?>"
+              value=""
               class="<?= $errPassword2 !== '' ? 'campo-error' : '' ?>"
             />
 <?php if ($errPassword2 !== ''): ?>
@@ -82,21 +106,25 @@ $mensajesError = $erroresUsuario['mensajes'] ?? array_values(array_filter([$errU
           </p>
 
           <p>
-            <label for="email">Dirección de email:</label>
+            <label for="email" class="<?= $errEmail !== '' ? 'etiqueta-error' : '' ?>">Dirección de email (*):</label>
             <input
               type="text"
               id="email"
               name="email"
               value="<?= e($emailPrevio) ?>"
               placeholder="ejemplo@dominio.com"
+              class="<?= $errEmail !== '' ? 'campo-error' : '' ?>"
             />
+<?php if ($errEmail !== ''): ?>
+            <span class="mensaje-error" role="alert"><?= e($errEmail) ?></span>
+<?php endif; ?>
           </p>
         </fieldset>
 
         <fieldset>
           <legend>Datos personales</legend>
 
-          <p><span id="etiqueta-sexo">Sexo:</span></p>
+          <p><span id="etiqueta-sexo" class="<?= $errSexo !== '' ? 'etiqueta-error' : '' ?>">Sexo (*):</span></p>
 
           <p>
             <input
@@ -129,37 +157,51 @@ $mensajesError = $erroresUsuario['mensajes'] ?? array_values(array_filter([$errU
               <?= ($sexoPrevio === '3' || $sexoPrevio === 'otro') ? 'checked' : '' ?>
             />
             <label for="otro">Otro</label>
+<?php if ($errSexo !== ''): ?>
+            <span class="mensaje-error" role="alert"><?= e($errSexo) ?></span>
+<?php endif; ?>
           </p>
 
           <p>
-            <label for="fecha-nacimiento">Fecha de nacimiento:</label>
+            <label for="fecha-nacimiento" class="<?= $errFecha !== '' ? 'etiqueta-error' : '' ?>">Fecha de nacimiento (*):</label>
             <input
               type="text"
               id="fecha-nacimiento"
               name="fecha-nacimiento"
               value="<?= e($fechaPrevio) ?>"
               placeholder="DD/MM/AAAA"
+              class="<?= $errFecha !== '' ? 'campo-error' : '' ?>"
             />
-            <small>Formato DD/MM/AAAA (debes ser mayor de 18 años).</small>
+            <small>Formato DD/MM/AAAA (debes tener al menos 18 años cumplidos hoy).</small>
+<?php if ($errFecha !== ''): ?>
+            <span class="mensaje-error" role="alert"><?= e($errFecha) ?></span>
+<?php endif; ?>
           </p>
 
           <p>
-            <label for="ciudad">Ciudad de residencia:</label>
+            <label for="ciudad" class="<?= $errCiudad !== '' ? 'etiqueta-error' : '' ?>">Ciudad de residencia:</label>
             <input
               type="text"
               id="ciudad"
               name="ciudad"
               value="<?= e($ciudadPrevio) ?>"
+              class="<?= $errCiudad !== '' ? 'campo-error' : '' ?>"
             />
+<?php if ($errCiudad !== ''): ?>
+            <span class="mensaje-error" role="alert"><?= e($errCiudad) ?></span>
+<?php endif; ?>
           </p>
 
           <p>
-            <label for="pais">País de residencia:</label>
+            <label for="pais" class="<?= $errPais !== '' ? 'etiqueta-error' : '' ?>">País de residencia:</label>
 <?php
 $paisObligatorio = false;
 $textoOpcionVaciaPais = 'Selecciona un país';
 require __DIR__ . '/select_paises.php';
 ?>
+<?php if ($errPais !== ''): ?>
+            <span class="mensaje-error" role="alert"><?= e($errPais) ?></span>
+<?php endif; ?>
           </p>
 
 <?php if ($esMisDatos && $fotoActualUsuario !== ''): ?>
@@ -170,10 +212,33 @@ require __DIR__ . '/select_paises.php';
 <?php endif; ?>
 
           <p>
-            <label for="foto">Foto de perfil:</label>
+            <label for="foto" class="<?= $errFoto !== '' ? 'etiqueta-error' : '' ?>">Foto de perfil:</label>
             <input type="file" id="foto" name="foto" accept="image/*" />
+<?php if ($errFoto !== ''): ?>
+            <span class="mensaje-error" role="alert"><?= e($errFoto) ?></span>
+<?php endif; ?>
           </p>
         </fieldset>
+
+<?php if ($esMisDatos): ?>
+        <fieldset>
+          <legend>Confirmación de seguridad</legend>
+          <p>
+            <label for="password_actual" class="<?= $errPasswordActual !== '' ? 'etiqueta-error' : '' ?>">Contraseña actual (*):</label>
+            <input
+              type="password"
+              id="password_actual"
+              name="password_actual"
+              value=""
+              class="<?= $errPasswordActual !== '' ? 'campo-error' : '' ?>"
+            />
+            <small>Por seguridad, introduce tu contraseña actual para confirmar cualquier cambio.</small>
+<?php if ($errPasswordActual !== ''): ?>
+            <span class="mensaje-error" role="alert"><?= e($errPasswordActual) ?></span>
+<?php endif; ?>
+          </p>
+        </fieldset>
+<?php endif; ?>
 
         <p>
           <button type="submit"><?= $esMisDatos ? 'Guardar cambios' : 'Registrarse' ?></button>

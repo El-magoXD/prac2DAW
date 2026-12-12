@@ -14,7 +14,7 @@ $textoVacioVivienda = $camposObligatorios ? 'Selecciona el tipo de vivienda' : '
 ?>
             <p>
               <label for="tipo_anuncio">Tipo de anuncio<?= $camposObligatorios ? ' (*)' : '' ?>:</label>
-              <select id="tipo_anuncio" name="tipo_anuncio"<?= $camposObligatorios ? ' required' : '' ?>>
+              <select id="tipo_anuncio" name="tipo_anuncio">
                 <option value=""><?= e($textoVacioAnuncio) ?></option>
 <?php foreach ($listaTiposAnuncios as $ta): ?>
                 <option value="<?= (int) $ta['IdTAnuncio'] ?>" <?= $tipoAnuncioSel === (string) $ta['IdTAnuncio'] ? 'selected' : '' ?>>
@@ -26,7 +26,7 @@ $textoVacioVivienda = $camposObligatorios ? 'Selecciona el tipo de vivienda' : '
 
             <p>
               <label for="tipo_vivienda">Tipo de vivienda<?= $camposObligatorios ? ' (*)' : '' ?>:</label>
-              <select id="tipo_vivienda" name="tipo_vivienda"<?= $camposObligatorios ? ' required' : '' ?>>
+              <select id="tipo_vivienda" name="tipo_vivienda">
                 <option value=""><?= e($textoVacioVivienda) ?></option>
 <?php foreach ($listaTiposViviendas as $tv): ?>
                 <option value="<?= (int) $tv['IdTVivienda'] ?>" <?= $tipoViviendaSel === (string) $tv['IdTVivienda'] ? 'selected' : '' ?>>

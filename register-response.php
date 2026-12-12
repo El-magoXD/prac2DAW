@@ -1,137 +1,122 @@
 <?php
 /**
- * Práctica 7, 8 y 9 - Respuesta "Página con el formulario de registro como nuevo usuario" / "Mis datos"
- * (register-response.php). Comparte las mismas validaciones para ambos formularios y consulta
- * el nombre del país en la tabla Paises.
+ * Práctica 10 - Respuesta "Página registro nuevo usuario" (register-response.php).
+ * Valida en el servidor mediante includes/validar_usuario.php e inserta el nuevo usuario en la tabla Usuarios.
  */
 require_once __DIR__ . '/includes/funciones.php';
+require_once __DIR__ . '/includes/validar_usuario.php';
 
 iniciarSesionYRecordar();
 
 $datos = !empty($_POST) ? $_POST : $_GET;
-$modoFormulario = (($datos['modo_formulario'] ?? '') === 'mis_datos') ? 'mis_datos' : 'registro';
-
-if ($modoFormulario === 'mis_datos') {
-    exigirAutenticacion();
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && empty($_GET)) {
+    redirigir('register.php');
 }
 
-$usuario = $datos['usuario'] ?? '';
-$password = $datos['password'] ?? '';
-$password2 = $datos['password2'] ?? '';
-$email = $datos['email'] ?? '';
-$sexo = $datos['sexo'] ?? '';
-$fechaNacimiento = $datos['fecha-nacimiento'] ?? '';
-$ciudad = $datos['ciudad'] ?? '';
-$pais = $datos['pais'] ?? '';
+$resultado = validarDatosUsuario($datos, $_FILES, 'registro', null);
+$errores = $resultado['errores'];
+$datosLimpios = $resultado['datos'];
 
-$errUsuario = '';
-$errPassword = '';
-$errPassword2 = '';
-$errores = [];
-
-// 1. Comprobar que se ha escrito algo en el nombre de usuario
-if (!tieneContenidoSinEspacios($usuario)) {
-    $errUsuario = 'El campo "Nombre de usuario" es obligatorio y no puede estar vacío.';
-    $errores[] = $errUsuario;
-}
-
-// 2. Comprobar que se ha escrito algo en la contraseña
-if (!tieneContenidoSinEspacios($password)) {
-    $errPassword = 'El campo "Contraseña" es obligatorio y no puede estar vacío.';
-    $errores[] = $errPassword;
-}
-
-// 3. Comprobar que se ha escrito algo en repetir contraseña y que ambas coinciden
-if (!tieneContenidoSinEspacios($password2)) {
-    $errPassword2 = 'El campo "Repetir contraseña" es obligatorio y no puede estar vacío.';
-    $errores[] = $errPassword2;
-} elseif ($password !== $password2) {
-    $errPassword2 = 'Los campos "Contraseña" y "Repetir contraseña" no coinciden.';
-    $errores[] = $errPassword2;
-}
-
-// Si hay errores, almacenar en Flashdata y redirigir al formulario correspondiente
-if (!empty($errores)) {
-    $claveFlash = ($modoFormulario === 'mis_datos') ? 'mis_datos_error' : 'registro_error';
-    $destino = ($modoFormulario === 'mis_datos') ? 'mis-datos.php' : 'register.php';
-
-    establecerFlash($claveFlash, [
-        'usuario'          => $usuario,
-        'password'         => $password,
-        'password2'        => $password2,
-        'email'            => $email,
-        'sexo'             => $sexo,
-        'fecha-nacimiento' => $fechaNacimiento,
-        'ciudad'           => $ciudad,
-        'pais'             => $pais,
-        'err_usuario'      => $errUsuario,
-        'err_password'     => $errPassword,
-        'err_password2'    => $errPassword2,
-        'mensajes'         => $errores,
+if (!empty($errores['mensajes'])) {
+    establecerFlash('registro_error', [
+        'usuario'             => (string) ($datos['usuario'] ?? ''),
+        'email'               => (string) ($datos['email'] ?? ''),
+        'sexo'                => (string) ($datos['sexo'] ?? ''),
+        'fecha-nacimiento'    => (string) ($datos['fecha-nacimiento'] ?? ''),
+        'ciudad'              => (string) ($datos['ciudad'] ?? ''),
+        'pais'                => (string) ($datos['pais'] ?? ''),
+        'err_usuario'         => $errores['err_usuario'],
+        'err_password'        => $errores['err_password'],
+        'err_password2'       => $errores['err_password2'],
+        'err_email'           => $errores['err_email'],
+        'err_sexo'            => $errores['err_sexo'],
+        'err_fecha'           => $errores['err_fecha'],
+        'err_ciudad'          => $errores['err_ciudad'],
+        'err_pais'            => $errores['err_pais'],
+        'err_foto'            => $errores['err_foto'],
+        'mensajes'            => $errores['mensajes'],
     ]);
-    redirigir($destino);
+    redirigir('register.php');
 }
 
-$esPaginaPrivada = ($modoFormulario === 'mis_datos');
-$tituloPagina = $esPaginaPrivada
-    ? 'Validación de Mis datos | PI - Pisos e Inmuebles'
-    : 'Respuesta de registro | PI - Pisos e Inmuebles';
+$claveHash = password_hash($datosLimpios['password'], PASSWORD_DEFAULT);
+
+$insercion = ejecutarSentenciaModificacion(
+    'INSERT INTO Usuarios (NomUsuario, Clave, Email, Sexo, FNacimiento, Ciudad, Pais, Foto, Estilo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)',
+    'sssissis',
+    [
+        $datosLimpios['usuario'],
+        $claveHash,
+        $datosLimpios['email'],
+        $datosLimpios['sexo'],
+        $datosLimpios['fecha_sql'],
+        $datosLimpios['ciudad'],
+        $datosLimpios['pais'],
+        $datosLimpios['foto'],
+    ]
+);
+
+if (!$insercion['ok']) {
+    $msgErrorBD = ((int) $insercion['errno'] === 1062)
+        ? 'El nombre de usuario indicado ya existe en la base de datos.'
+        : 'No se pudo completar el registro en la base de datos.';
+
+    establecerFlash('registro_error', [
+        'usuario'          => (string) ($datos['usuario'] ?? ''),
+        'email'            => (string) ($datos['email'] ?? ''),
+        'sexo'             => (string) ($datos['sexo'] ?? ''),
+        'fecha-nacimiento' => (string) ($datos['fecha-nacimiento'] ?? ''),
+        'ciudad'           => (string) ($datos['ciudad'] ?? ''),
+        'pais'             => (string) ($datos['pais'] ?? ''),
+        'err_usuario'      => ((int) $insercion['errno'] === 1062) ? $msgErrorBD : '',
+        'mensajes'         => [$msgErrorBD],
+    ]);
+    redirigir('register.php');
+}
+
+$esPaginaPrivada = false;
+$tituloPagina = 'Respuesta de registro | PI - Pisos e Inmuebles';
 
 require_once __DIR__ . '/includes/cabecera.php';
 require_once __DIR__ . '/includes/inicio.php';
 
 $nombresSexo = [
-    '1'      => 'Hombre',
-    '2'      => 'Mujer',
-    '3'      => 'Otro',
-    'hombre' => 'Hombre',
-    'mujer'  => 'Mujer',
-    'otro'   => 'Otro',
+    1 => 'Hombre',
+    2 => 'Mujer',
+    3 => 'Otro',
 ];
 ?>
-      <section>
-        <h2><?= $esPaginaPrivada ? 'Datos validados correctamente' : 'Registro completado correctamente' ?></h2>
-        <p>
-          <?= $esPaginaPrivada
-              ? 'Tus datos enviados desde "Mis datos" se han validado correctamente (la actualización en BD se implementará en la siguiente práctica):'
-              : 'Inserción realizada, tus datos recibidos son los siguientes:' ?>
-        </p>
+      <section class="conBorde">
+        <h2>Registro completado correctamente</h2>
+        <p>Inserción realizada en la base de datos. Tu cuenta ha quedado registrada con los siguientes datos:</p>
 
         <fieldset>
           <legend>Datos de acceso registrados</legend>
-          <p><strong>Nombre de usuario:</strong> <?= e(trim($usuario)) ?></p>
-          <p><strong>Contraseña:</strong> <?= e($password) ?></p>
-          <p><strong>Repetir contraseña:</strong> <?= e($password2) ?></p>
-          <p><strong>Dirección de email:</strong> <?= tieneContenidoSinEspacios($email) ? e($email) : '<em>(No especificada)</em>' ?></p>
+          <p><strong>Nombre de usuario:</strong> <?= e($datosLimpios['usuario']) ?></p>
+          <p><strong>Contraseña:</strong> ******** (almacenada cifrada de forma segura)</p>
+          <p><strong>Dirección de email:</strong> <?= e($datosLimpios['email']) ?></p>
         </fieldset>
 
         <fieldset>
           <legend>Datos personales registrados</legend>
-          <p>
-            <strong>Sexo:</strong>
-            <?= ($sexo !== '' && isset($nombresSexo[(string) $sexo])) ? e($nombresSexo[(string) $sexo]) : '<em>(No especificado)</em>' ?>
-          </p>
-          <p>
-            <strong>Fecha de nacimiento:</strong>
-            <?= tieneContenidoSinEspacios($fechaNacimiento) ? e($fechaNacimiento) : '<em>(No especificada)</em>' ?>
-          </p>
+          <p><strong>Sexo:</strong> <?= e($nombresSexo[(int) $datosLimpios['sexo']] ?? 'Otro') ?></p>
+          <p><strong>Fecha de nacimiento:</strong> <?= e($datosLimpios['fecha_mostrar']) ?></p>
           <p>
             <strong>Ciudad de residencia:</strong>
-            <?= tieneContenidoSinEspacios($ciudad) ? e($ciudad) : '<em>(No especificada)</em>' ?>
+            <?= $datosLimpios['ciudad'] !== null ? e($datosLimpios['ciudad']) : '<em>(No especificada)</em>' ?>
           </p>
           <p>
             <strong>País de residencia:</strong>
-            <?= tieneContenidoSinEspacios((string) $pais) ? e(obtenerNombrePais($pais)) : '<em>(No especificado)</em>' ?>
+            <?= $datosLimpios['pais'] !== null ? e(obtenerNombrePais($datosLimpios['pais'])) : '<em>(No especificado)</em>' ?>
+          </p>
+          <p>
+            <strong>Foto de perfil:</strong>
+            <?= $datosLimpios['foto'] !== null ? e($datosLimpios['foto']) : '<em>(No especificada)</em>' ?>
           </p>
         </fieldset>
 
         <p>
-<?php if ($esPaginaPrivada): ?>
-          <a class="btn-primary" href="mis-datos.php">Volver a Mis datos</a>
-          <a class="btn-primary" href="index-reg.php">Volver al menú de usuario</a>
-<?php else: ?>
-          <a class="btn-primary" href="index.php">Volver a la página principal</a>
-<?php endif; ?>
+          <a class="btn-primary" href="index.php">Iniciar sesión en la página principal</a>
         </p>
       </section>
 <?php
