@@ -14,6 +14,7 @@ error_reporting(E_ALL);
 date_default_timezone_set('Europe/Madrid');
 
 define('PI_REMEMBER_SECRET', 'PI_DAW_REMEMBER_KEY_2026');
+define('PI_FOTOS_POR_PAGINA_FOLLETO', 3);
 
 /**
  * Escapa caracteres especiales en HTML para prevenir ataques XSS (Cross-Site Scripting).
@@ -161,6 +162,60 @@ function ejecutarConsultaSelectUno($sql, $tipos = '', $params = [])
 {
     $filas = ejecutarConsultaSelect($sql, $tipos, $params);
     return $filas[0] ?? null;
+}
+
+/**
+ * Ejecuta una sentencia INSERT, UPDATE o DELETE mediante sentencia preparada (prepared statement).
+ *
+ * @param string $sql    Sentencia SQL con marcadores '?'.
+ * @param string $tipos  Cadena de tipos para bind_param ('i', 'd', 's', 'b').
+ * @param array  $params Parámetros a vincular.
+ * @return array{ok:bool, affected_rows:int, insert_id:int, errno:int, error:string}
+ */
+function ejecutarSentenciaModificacion($sql, $tipos = '', $params = [])
+{
+    $mysqli = obtenerConexionBD();
+    if (!$mysqli instanceof mysqli) {
+        return [
+            'ok'            => false,
+            'affected_rows' => 0,
+            'insert_id'     => 0,
+            'errno'         => -1,
+            'error'         => 'No se pudo establecer conexión con la base de datos.',
+        ];
+    }
+
+    $stmt = null;
+
+    try {
+        $stmt = $mysqli->prepare($sql);
+        if ($tipos !== '' && !empty($params)) {
+            $stmt->bind_param($tipos, ...$params);
+        }
+        $stmt->execute();
+
+        return [
+            'ok'            => true,
+            'affected_rows' => (int) $stmt->affected_rows,
+            'insert_id'     => (int) $mysqli->insert_id,
+            'errno'         => 0,
+            'error'         => '',
+        ];
+    } catch (mysqli_sql_exception $e) {
+        error_log('Error en sentencia de modificación preparada: ' . $e->getMessage());
+        return [
+            'ok'            => false,
+            'affected_rows' => 0,
+            'insert_id'     => 0,
+            'errno'         => (int) $e->getCode(),
+            'error'         => $e->getMessage(),
+        ];
+    } finally {
+        if ($stmt instanceof mysqli_stmt) {
+            $stmt->close();
+        }
+        $mysqli->close();
+    }
 }
 
 /**
@@ -717,6 +772,8 @@ function obtenerDatosAnuncioPorId($id)
         'ciudad'             => (string) $fila['Ciudad'],
         'pais'               => (string) $fila['NomPais'],
         'id_pais'            => (int) $fila['Pais'],
+        'superficie_numero'  => (float) $fila['Superficie'],
+        'planta_numero'      => (int) $fila['Planta'],
         'caracteristicas'    => [
             'superficie'        => rtrim(rtrim(number_format((float) $fila['Superficie'], 2, ',', '.'), '0'), ',') . ' m²',
             'habitaciones'      => (int) $fila['NHabitaciones'],
@@ -754,6 +811,7 @@ function obtenerGaleriaAnuncio($idAnuncio)
 
     foreach ($anuncio['miniaturas'] as $foto) {
         $todasLasFotos[] = [
+            'id'        => (int) $foto['id'],
             'titulo'    => $foto['titulo'],
             'src'       => $foto['src'],
             'alt'       => $foto['alt'],
@@ -1131,6 +1189,357 @@ function obtenerUltimosAnunciosVisitados()
     }
 
     return $anunciosVisitados;
+}
+
+/**
+ * Calcula el número de páginas de un folleto en función del número de fotos y de la constante
+ * PI_FOTOS_POR_PAGINA_FOLLETO.
+ *
+ * @param int $numFotos Número total de fotos del anuncio.
+ * @return int Número de páginas (mínimo 1).
+ */
+function calcularPaginasFolleto($numFotos)
+{
+    $fotos = max(1, (int) $numFotos);
+    return max(1, (int) ceil($fotos / PI_FOTOS_POR_PAGINA_FOLLETO));
+}
+
+/**
+ * Valida un texto alternativo según la Práctica 10: obligatorio, >= 10 caracteres, <= 255
+ * y que no empiece por un texto redundante como "foto", "imagen", "texto", etc.
+ *
+ * @param string $texto    Texto alternativo introducido.
+ * @param string $etiqueta Nombre descriptivo del campo para los mensajes de error.
+ * @return string Mensaje de error o cadena vacía si es válido.
+ */
+function validarTextoAlternativo($texto, $etiqueta = 'Texto alternativo')
+{
+    $texto = (string) $texto;
+    if (!tieneContenidoSinEspacios($texto)) {
+        return "El campo \"$etiqueta\" es obligatorio y no puede estar vacío.";
+    }
+
+    $limpio = trim($texto);
+    $longitud = mb_strlen($limpio, 'UTF-8');
+
+    if ($longitud < 10) {
+        return "El campo \"$etiqueta\" debe tener una longitud mínima de 10 caracteres.";
+    }
+
+    if ($longitud > 255) {
+        return "El campo \"$etiqueta\" no puede superar los 255 caracteres.";
+    }
+
+    if (preg_match('/^(foto|fotograf[ií]a|imagen|img|texto|gr[aá]fico|ilustraci[oó]n|dibujo|captura|photo|image|picture)\b/iu', $limpio)) {
+        return "El campo \"$etiqueta\" no debe empezar por un texto redundante como \"foto\", \"imagen\" o \"texto\".";
+    }
+
+    return '';
+}
+
+/**
+ * Valida y normaliza el nombre de un fichero de imagen seleccionado en un formulario
+ * sin almacenarlo físicamente en disco en esta práctica.
+ *
+ * @param string $nombreArchivo Nombre original del fichero recibido en $_FILES.
+ * @return string Ruta relativa 'img/...' o cadena vacía si no es válido.
+ */
+function sanearNombreImagenSubida($nombreArchivo)
+{
+    $base = basename(trim((string) $nombreArchivo));
+    if ($base === '' || strlen($base) > 240) {
+        return '';
+    }
+
+    if (!preg_match('/^[A-Za-z0-9._-]+\.(jpg|jpeg|png|gif|webp|svg|avif)$/i', $base)) {
+        return '';
+    }
+
+    return 'img/' . $base;
+}
+
+/**
+ * Comprueba si ya existe un usuario con el nombre indicado en la tabla Usuarios.
+ *
+ * @param string $nomUsuario       Nombre de usuario a comprobar.
+ * @param int    $excluirIdUsuario ID de usuario a excluir (para "Mis datos").
+ * @return bool
+ */
+function existeNombreUsuario($nomUsuario, $excluirIdUsuario = 0)
+{
+    if ((int) $excluirIdUsuario > 0) {
+        $fila = ejecutarConsultaSelectUno(
+            'SELECT IdUsuario FROM Usuarios WHERE NomUsuario = ? AND IdUsuario <> ?',
+            'si',
+            [(string) $nomUsuario, (int) $excluirIdUsuario]
+        );
+    } else {
+        $fila = ejecutarConsultaSelectUno(
+            'SELECT IdUsuario FROM Usuarios WHERE NomUsuario = ?',
+            's',
+            [(string) $nomUsuario]
+        );
+    }
+
+    return $fila !== null;
+}
+
+/**
+ * Comprueba si existe un país por su ID en la tabla Paises.
+ */
+function existePais($idPais)
+{
+    return ejecutarConsultaSelectUno('SELECT IdPais FROM Paises WHERE IdPais = ?', 'i', [(int) $idPais]) !== null;
+}
+
+/**
+ * Comprueba si existe un tipo de anuncio por su ID en TiposAnuncios.
+ */
+function existeTipoAnuncio($idTAnuncio)
+{
+    return ejecutarConsultaSelectUno('SELECT IdTAnuncio FROM TiposAnuncios WHERE IdTAnuncio = ?', 'i', [(int) $idTAnuncio]) !== null;
+}
+
+/**
+ * Comprueba si existe un tipo de vivienda por su ID en TiposViviendas.
+ */
+function existeTipoVivienda($idTVivienda)
+{
+    return ejecutarConsultaSelectUno('SELECT IdTVivienda FROM TiposViviendas WHERE IdTVivienda = ?', 'i', [(int) $idTVivienda]) !== null;
+}
+
+/**
+ * Comprueba si existe un tipo de mensaje por su ID en TiposMensajes.
+ */
+function existeTipoMensaje($idTMensaje)
+{
+    return ejecutarConsultaSelectUno('SELECT IdTMensaje FROM TiposMensajes WHERE IdTMensaje = ?', 'i', [(int) $idTMensaje]) !== null;
+}
+
+/**
+ * Obtiene un estilo de la tabla Estilos por su ID.
+ *
+ * @param int $idEstilo Identificador del estilo.
+ * @return array|null
+ */
+function obtenerEstiloPorId($idEstilo)
+{
+    return ejecutarConsultaSelectUno(
+        'SELECT IdEstilo, Nombre, Descripcion, Fichero FROM Estilos WHERE IdEstilo = ?',
+        'i',
+        [(int) $idEstilo]
+    );
+}
+
+/**
+ * Obtiene los datos de una foto de la tabla Fotos junto con la información de su anuncio propietario.
+ *
+ * @param int $idFoto Identificador de la foto.
+ * @return array|null
+ */
+function obtenerFotoPorId($idFoto)
+{
+    $idEntero = (int) $idFoto;
+    if ($idEntero <= 0) {
+        return null;
+    }
+
+    return ejecutarConsultaSelectUno(
+        "SELECT f.IdFoto, f.Titulo, f.Foto, f.Alternativo, f.Anuncio,
+                a.Titulo AS TituloAnuncio, a.Usuario AS IdUsuario
+         FROM Fotos f
+         INNER JOIN Anuncios a ON f.Anuncio = a.IdAnuncio
+         WHERE f.IdFoto = ?",
+        'i',
+        [$idEntero]
+    );
+}
+
+/**
+ * Obtiene el resumen de anuncios y fotos de un usuario para la página de confirmación de baja.
+ * Incluye la foto principal de cada anuncio más sus fotos secundarias de la tabla Fotos.
+ *
+ * @param int $idUsuario Identificador del usuario.
+ * @return array{anuncios:array, total_anuncios:int, total_fotos:int, total_fotos_secundarias:int}
+ */
+function obtenerResumenBajaUsuario($idUsuario)
+{
+    $filas = ejecutarConsultaSelect(
+        "SELECT a.IdAnuncio, a.Titulo, a.Ciudad, COUNT(f.IdFoto) AS NumFotosSecundarias
+         FROM Anuncios a
+         LEFT JOIN Fotos f ON f.Anuncio = a.IdAnuncio
+         WHERE a.Usuario = ?
+         GROUP BY a.IdAnuncio, a.Titulo, a.Ciudad, a.FRegistro
+         ORDER BY a.FRegistro DESC, a.IdAnuncio DESC",
+        'i',
+        [(int) $idUsuario]
+    );
+
+    $anuncios = [];
+    $totalFotos = 0;
+    $totalFotosSecundarias = 0;
+
+    foreach ($filas as $fila) {
+        $secundarias = (int) $fila['NumFotosSecundarias'];
+        $fotosAnuncio = 1 + $secundarias; // Foto principal + fotos secundarias en tabla Fotos
+        $totalFotos += $fotosAnuncio;
+        $totalFotosSecundarias += $secundarias;
+
+        $anuncios[] = [
+            'id'               => (int) $fila['IdAnuncio'],
+            'titulo'           => (string) $fila['Titulo'],
+            'ciudad'           => (string) $fila['Ciudad'],
+            'fotos_secundarias'=> $secundarias,
+            'total_fotos'      => $fotosAnuncio,
+        ];
+    }
+
+    return [
+        'anuncios'                => $anuncios,
+        'total_anuncios'          => count($anuncios),
+        'total_fotos'             => $totalFotos,
+        'total_fotos_secundarias' => $totalFotosSecundarias,
+    ];
+}
+
+/**
+ * Elimina una foto de la base de datos verificando que pertenezca a un anuncio del usuario indicado.
+ * No borra el fichero físico del sistema de archivos (Práctica 10).
+ *
+ * @param int $idFoto    ID de la foto.
+ * @param int $idUsuario ID del usuario propietario.
+ * @return bool
+ */
+function eliminarFotoBD($idFoto, $idUsuario)
+{
+    $res = ejecutarSentenciaModificacion(
+        'DELETE f FROM Fotos f INNER JOIN Anuncios a ON f.Anuncio = a.IdAnuncio WHERE f.IdFoto = ? AND a.Usuario = ?',
+        'ii',
+        [(int) $idFoto, (int) $idUsuario]
+    );
+
+    return $res['ok'] && $res['affected_rows'] > 0;
+}
+
+/**
+ * Elimina un anuncio y todos sus datos asociados (mensajes, solicitudes y fotos en BD)
+ * dentro de una transacción, verificando previamente que pertenece al usuario indicado.
+ *
+ * @param int $idAnuncio ID del anuncio.
+ * @param int $idUsuario ID del usuario propietario.
+ * @return bool
+ */
+function eliminarAnuncioCompletoBD($idAnuncio, $idUsuario)
+{
+    $mysqli = obtenerConexionBD();
+    if (!$mysqli instanceof mysqli) {
+        return false;
+    }
+
+    try {
+        $mysqli->begin_transaction();
+
+        $stmtCheck = $mysqli->prepare('SELECT IdAnuncio FROM Anuncios WHERE IdAnuncio = ? AND Usuario = ?');
+        $idAnuncioInt = (int) $idAnuncio;
+        $idUsuarioInt = (int) $idUsuario;
+        $stmtCheck->bind_param('ii', $idAnuncioInt, $idUsuarioInt);
+        $stmtCheck->execute();
+        $resCheck = $stmtCheck->get_result();
+        $existe = ($resCheck && $resCheck->num_rows > 0);
+        if ($resCheck instanceof mysqli_result) {
+            $resCheck->close();
+        }
+        $stmtCheck->close();
+
+        if (!$existe) {
+            $mysqli->rollback();
+            return false;
+        }
+
+        foreach ([
+            'DELETE FROM Mensajes WHERE Anuncio = ?',
+            'DELETE FROM Solicitudes WHERE Anuncio = ?',
+            'DELETE FROM Fotos WHERE Anuncio = ?',
+        ] as $sqlHijo) {
+            $stmtHijo = $mysqli->prepare($sqlHijo);
+            $stmtHijo->bind_param('i', $idAnuncioInt);
+            $stmtHijo->execute();
+            $stmtHijo->close();
+        }
+
+        $stmtAnuncio = $mysqli->prepare('DELETE FROM Anuncios WHERE IdAnuncio = ? AND Usuario = ?');
+        $stmtAnuncio->bind_param('ii', $idAnuncioInt, $idUsuarioInt);
+        $stmtAnuncio->execute();
+        $afectadas = (int) $stmtAnuncio->affected_rows;
+        $stmtAnuncio->close();
+
+        $mysqli->commit();
+        return $afectadas > 0;
+    } catch (mysqli_sql_exception $e) {
+        try {
+            $mysqli->rollback();
+        } catch (mysqli_sql_exception $ignored) {
+        }
+        error_log('Error al eliminar anuncio completo: ' . $e->getMessage());
+        return false;
+    } finally {
+        $mysqli->close();
+    }
+}
+
+/**
+ * Elimina al usuario y todos sus datos asociados (mensajes enviados/recibidos, solicitudes,
+ * fotos y anuncios en BD) dentro de una transacción. No borra archivos físicos en disco.
+ *
+ * @param int $idUsuario ID del usuario.
+ * @return bool
+ */
+function eliminarUsuarioCompletoBD($idUsuario)
+{
+    $mysqli = obtenerConexionBD();
+    if (!$mysqli instanceof mysqli) {
+        return false;
+    }
+
+    try {
+        $mysqli->begin_transaction();
+        $idUsuarioInt = (int) $idUsuario;
+
+        $stmtMsg = $mysqli->prepare('DELETE FROM Mensajes WHERE UsuOrigen = ? OR UsuDestino = ?');
+        $stmtMsg->bind_param('ii', $idUsuarioInt, $idUsuarioInt);
+        $stmtMsg->execute();
+        $stmtMsg->close();
+
+        foreach ([
+            'DELETE m FROM Mensajes m INNER JOIN Anuncios a ON m.Anuncio = a.IdAnuncio WHERE a.Usuario = ?',
+            'DELETE s FROM Solicitudes s INNER JOIN Anuncios a ON s.Anuncio = a.IdAnuncio WHERE a.Usuario = ?',
+            'DELETE f FROM Fotos f INNER JOIN Anuncios a ON f.Anuncio = a.IdAnuncio WHERE a.Usuario = ?',
+            'DELETE FROM Anuncios WHERE Usuario = ?',
+        ] as $sqlDep) {
+            $stmtDep = $mysqli->prepare($sqlDep);
+            $stmtDep->bind_param('i', $idUsuarioInt);
+            $stmtDep->execute();
+            $stmtDep->close();
+        }
+
+        $stmtUsu = $mysqli->prepare('DELETE FROM Usuarios WHERE IdUsuario = ?');
+        $stmtUsu->bind_param('i', $idUsuarioInt);
+        $stmtUsu->execute();
+        $afectadas = (int) $stmtUsu->affected_rows;
+        $stmtUsu->close();
+
+        $mysqli->commit();
+        return $afectadas > 0;
+    } catch (mysqli_sql_exception $e) {
+        try {
+            $mysqli->rollback();
+        } catch (mysqli_sql_exception $ignored) {
+        }
+        error_log('Error al eliminar usuario completo: ' . $e->getMessage());
+        return false;
+    } finally {
+        $mysqli->close();
+    }
 }
 
 /**

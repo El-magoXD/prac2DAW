@@ -32,7 +32,7 @@ $estaSiendoRecordado = !empty($_SESSION['recordado']) && !empty($_SESSION['ultim
         <ul>
           <li><a href="mis-datos.php">Mis datos</a></li>
           <li><a href="configurar.php">Configurar</a></li>
-          <li><a href="salir.php">Darme de baja</a></li>
+          <li><a href="darme-de-baja.php">Darme de baja</a></li>
           <li><a href="mis-anuncios.php">Mis anuncios</a></li>
           <li><a href="crear-anuncio.php">Crear anuncio</a></li>
           <li><a href="anadir-foto.php">Añadir foto a anuncio</a></li>

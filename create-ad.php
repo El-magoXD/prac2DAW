@@ -1,8 +1,8 @@
 <?php
 /**
- * Práctica 7, 8 y 9 - Página "Solicitar folleto" (create-ad.php - parte privada).
- * Muestra un listado con todos los anuncios del usuario autenticado obtenidos desde la BD
- * y permite elegir uno de ellos en el formulario de solicitud.
+ * Práctica 7, 8, 9 y 10 - Página "Solicitar folleto" (create-ad.php - parte privada).
+ * Calcula el número de páginas con calcularPaginasFolleto() (PI_FOTOS_POR_PAGINA_FOLLETO)
+ * y desactiva las validaciones HTML/JS para probar las validaciones PHP en ad-response.php.
  */
 require_once __DIR__ . '/includes/funciones.php';
 exigirAutenticacion();
@@ -16,14 +16,35 @@ require_once __DIR__ . '/includes/inicio.php';
 
 $idUsuarioActual = obtenerIdUsuarioActual();
 $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
+
+$flashFolleto = obtenerFlash('solicitud_folleto_error', []);
+$mensajesError = $flashFolleto['mensajes'] ?? [];
+
+$anuncioPrevio = (string) ($flashFolleto['anuncio'] ?? '');
+$textoAdicionalPrevio = (string) ($flashFolleto['texto_adicional'] ?? '');
+$colorPrevio = (string) ($flashFolleto['color_portada'] ?? '#000000');
+$copiasPrevio = (string) ($flashFolleto['copias'] ?? '1');
+$resolucionPrevio = (string) ($flashFolleto['resolucion'] ?? '150');
+$impresionPrevio = (string) ($flashFolleto['impresion'] ?? 'blanco-negro');
+$mostrarPrecioPrevio = (string) ($flashFolleto['mostrar_precio'] ?? 'si');
+$nombrePrevio = (string) ($flashFolleto['nombre'] ?? '');
+$emailPrevio = (string) ($flashFolleto['email'] ?? '');
+$callePrevio = (string) ($flashFolleto['calle'] ?? '');
+$numeroPrevio = (string) ($flashFolleto['numero'] ?? '');
+$pisoPrevio = (string) ($flashFolleto['piso'] ?? '');
+$puertaPrevio = (string) ($flashFolleto['puerta'] ?? '');
+$cpPrevio = (string) ($flashFolleto['codigo_postal'] ?? '');
+$localidadPrevio = (string) ($flashFolleto['localidad'] ?? '');
+$provinciaPrevio = (string) ($flashFolleto['provincia'] ?? '');
+$paisSeleccionado = (string) ($flashFolleto['pais'] ?? '');
+$telefonoPrevio = (string) ($flashFolleto['telefono'] ?? '');
+$fechaRecepcionPrevio = (string) ($flashFolleto['fecha_recepcion'] ?? '');
 ?>
       <h2>Solicitar un folleto publicitario</h2>
       <p>
         Elige uno de tus anuncios y personaliza el folleto que enviaremos a la
-        dirección indicada. El número de páginas y fotos depende del anuncio
-        seleccionado. El coste de impresión se calcula por página y foto, según
-        el tipo de impresión y la resolución, y el número de copias multiplica el
-        precio unitario del folleto publicitario.
+        dirección indicada. El número de páginas se calcula según el número de fotos
+        del anuncio (<?= PI_FOTOS_POR_PAGINA_FOLLETO ?> fotos por página).
       </p>
 
       <section class="conBorde">
@@ -115,7 +136,7 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
           <tbody>
 <?php for ($paginas = 1; $paginas <= 15; $paginas++): ?>
 <?php
-    $fotos = $paginas * 3;
+    $fotos = $paginas * PI_FOTOS_POR_PAGINA_FOLLETO;
     $costeBN150 = calcularCosteFolleto($paginas, $fotos, false, false);
     $costeBN450 = calcularCosteFolleto($paginas, $fotos, false, true);
     $costeColor150 = calcularCosteFolleto($paginas, $fotos, true, false);
@@ -141,7 +162,18 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
         <div id="contenedor-tabla-costes" hidden></div>
       </section>
 
-      <form action="ad-response.php" method="post">
+      <form action="ad-response.php" method="post" novalidate>
+<?php if (!empty($mensajesError)): ?>
+        <div class="resumen-errores" role="alert">
+          <p class="resumen-errores-titulo">Por favor, corrige los siguientes errores en la solicitud:</p>
+          <ul>
+<?php foreach ($mensajesError as $msg): ?>
+            <li><?= e($msg) ?></li>
+<?php endforeach; ?>
+          </ul>
+        </div>
+<?php endif; ?>
+
         <fieldset>
           <legend>Personalización del folleto</legend>
 
@@ -151,16 +183,16 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
 
           <p>
             <label for="anuncio">Anuncio propio (*):</label>
-            <select id="anuncio" name="anuncio" required>
+            <select id="anuncio" name="anuncio">
               <option value="">Selecciona uno de tus anuncios</option>
 <?php foreach ($anunciosUsuario as $anuncioPropio): ?>
 <?php
     $galeriaAnuncioPropio = obtenerGaleriaAnuncio((int) $anuncioPropio['id']);
-    $numFotosAnuncio = $galeriaAnuncioPropio !== null ? (int) $galeriaAnuncioPropio['total'] : 3;
-    $numPaginasAnuncio = max(3, $numFotosAnuncio + 2);
+    $numFotosAnuncio = $galeriaAnuncioPropio !== null ? (int) $galeriaAnuncioPropio['total'] : 1;
+    $numPaginasAnuncio = calcularPaginasFolleto($numFotosAnuncio);
 ?>
-              <option value="<?= (int) $anuncioPropio['id'] ?>">
-                <?= e($anuncioPropio['titulo']) ?> (<?= $numPaginasAnuncio ?> páginas, <?= $numFotosAnuncio ?> fotos)
+              <option value="<?= (int) $anuncioPropio['id'] ?>" <?= $anuncioPrevio === (string) $anuncioPropio['id'] ? 'selected' : '' ?>>
+                <?= e($anuncioPropio['titulo']) ?> (<?= $numPaginasAnuncio ?> <?= $numPaginasAnuncio === 1 ? 'página' : 'páginas' ?>, <?= $numFotosAnuncio ?> <?= $numFotosAnuncio === 1 ? 'foto' : 'fotos' ?>)
               </option>
 <?php endforeach; ?>
             </select>
@@ -175,8 +207,7 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
               id="texto-adicional"
               name="texto_adicional"
               rows="6"
-              maxlength="4000"
-            ></textarea>
+            ><?= e($textoAdicionalPrevio) ?></textarea>
           </p>
 
           <p>
@@ -185,20 +216,18 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
               type="color"
               id="color-portada"
               name="color_portada"
-              value="#000000"
+              value="<?= e($colorPrevio) ?>"
             />
           </p>
 
           <p>
             <label for="copias">Número de copias (1-99) (*):</label>
             <input
-              type="number"
+              type="text"
               id="copias"
               name="copias"
-              min="1"
-              max="99"
-              value="1"
-              required
+              value="<?= e($copiasPrevio) ?>"
+              placeholder="Ej. 1"
             />
           </p>
 
@@ -211,9 +240,9 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
               min="150"
               max="900"
               step="150"
-              value="150"
+              value="<?= e($resolucionPrevio) ?>"
             />
-            <output id="salida_resolucion">150 DPI</output>
+            <output id="salida_resolucion"><?= e($resolucionPrevio) ?> DPI</output>
           </p>
 
           <fieldset>
@@ -225,8 +254,7 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
                 id="blanco-negro"
                 name="impresion"
                 value="blanco-negro"
-                checked
-                required
+                <?= $impresionPrevio !== 'color' ? 'checked' : '' ?>
               />
               <label for="blanco-negro">Blanco y negro</label>
             </p>
@@ -236,6 +264,7 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
                 id="todo-color"
                 name="impresion"
                 value="color"
+                <?= $impresionPrevio === 'color' ? 'checked' : '' ?>
               />
               <label for="todo-color">A todo color</label>
             </p>
@@ -247,8 +276,7 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
                 id="con-precio"
                 name="mostrar_precio"
                 value="si"
-                checked
-                required
+                <?= $mostrarPrecioPrevio !== 'no' ? 'checked' : '' ?>
               />
               <label for="con-precio">Sí, imprimir el precio</label>
             </p>
@@ -258,6 +286,7 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
                 id="sin-precio"
                 name="mostrar_precio"
                 value="no"
+                <?= $mostrarPrecioPrevio === 'no' ? 'checked' : '' ?>
               />
               <label for="sin-precio">No imprimir el precio</label>
             </p>
@@ -273,21 +302,20 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
               type="text"
               id="nombre"
               name="nombre"
-              maxlength="200"
+              value="<?= e($nombrePrevio) ?>"
               autocomplete="name"
-              required
             />
           </p>
 
           <p>
-            <label for="email">Correo electrónico (máximo 200 caracteres) (*):</label>
+            <label for="email">Correo electrónico (máximo 254 caracteres) (*):</label>
             <input
-              type="email"
+              type="text"
               id="email"
               name="email"
-              maxlength="200"
+              value="<?= e($emailPrevio) ?>"
               autocomplete="email"
-              required
+              placeholder="ejemplo@dominio.com"
             />
           </p>
 
@@ -297,56 +325,55 @@ $anunciosUsuario = obtenerAnunciosDeUsuario($idUsuarioActual);
               type="text"
               id="calle"
               name="calle"
+              value="<?= e($callePrevio) ?>"
               autocomplete="address-line1"
               placeholder="Calle"
-              required
             />
             <input
               type="text"
               id="numero"
               name="numero"
+              value="<?= e($numeroPrevio) ?>"
               placeholder="Número"
-              required
             />
             <input
               type="text"
               id="piso"
               name="piso"
+              value="<?= e($pisoPrevio) ?>"
               placeholder="Piso"
-              required
             />
             <input
               type="text"
               id="puerta"
               name="puerta"
+              value="<?= e($puertaPrevio) ?>"
               placeholder="Puerta"
-              required
             />
             <input
               type="text"
               id="codigo-postal"
               name="codigo_postal"
+              value="<?= e($cpPrevio) ?>"
               placeholder="Código postal"
               autocomplete="postal-code"
-              required
             />
-            <select id="localidad" name="localidad" required>
+            <select id="localidad" name="localidad">
               <option value="">Localidad</option>
-              <option value="Alicante">Alicante</option>
-              <option value="Elche">Elche</option>
-              <option value="Benidorm">Benidorm</option>
-              <option value="San Vicente del Raspeig">San Vicente del Raspeig</option>
+              <option value="Alicante" <?= $localidadPrevio === 'Alicante' ? 'selected' : '' ?>>Alicante</option>
+              <option value="Elche" <?= $localidadPrevio === 'Elche' ? 'selected' : '' ?>>Elche</option>
+              <option value="Benidorm" <?= $localidadPrevio === 'Benidorm' ? 'selected' : '' ?>>Benidorm</option>
+              <option value="San Vicente del Raspeig" <?= $localidadPrevio === 'San Vicente del Raspeig' ? 'selected' : '' ?>>San Vicente del Raspeig</option>
             </select>
-            <select id="provincia" name="provincia" required>
+            <select id="provincia" name="provincia">
               <option value="">Provincia</option>
-              <option value="Alicante">Alicante</option>
-              <option value="Valencia">Valencia</option>
-              <option value="Castellón">Castellón</option>
+              <option value="Alicante" <?= $provinciaPrevio === 'Alicante' ? 'selected' : '' ?>>Alicante</option>
+              <option value="Valencia" <?= $provinciaPrevio === 'Valencia' ? 'selected' : '' ?>>Valencia</option>
+              <option value="Castellón" <?= $provinciaPrevio === 'Castellón' ? 'selected' : '' ?>>Castellón</option>
             </select>
 <?php
-$paisSeleccionado = '';
 $textoOpcionVaciaPais = 'País';
-$paisObligatorio = true;
+$paisObligatorio = false;
 require __DIR__ . '/includes/select_paises.php';
 ?>
           </p>
@@ -354,9 +381,10 @@ require __DIR__ . '/includes/select_paises.php';
           <p>
             <label for="telefono">Teléfono (opcional):</label>
             <input
-              type="tel"
+              type="text"
               id="telefono"
               name="telefono"
+              value="<?= e($telefonoPrevio) ?>"
               autocomplete="tel"
             />
           </p>
@@ -365,7 +393,13 @@ require __DIR__ . '/includes/select_paises.php';
             <label for="fecha-recepcion">
               Fecha aproximada de recepción (opcional):
             </label>
-            <input type="date" id="fecha-recepcion" name="fecha_recepcion" />
+            <input
+              type="text"
+              id="fecha-recepcion"
+              name="fecha_recepcion"
+              value="<?= e($fechaRecepcionPrevio) ?>"
+              placeholder="AAAA-MM-DD"
+            />
           </p>
         </fieldset>
 

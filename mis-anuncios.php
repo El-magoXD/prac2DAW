@@ -48,9 +48,11 @@ $misAnuncios = obtenerAnunciosDeUsuario($idUsuario);
 
           <p>
             <a class="btn-primary" href="ver-anuncio.php?id=<?= (int) $anuncio['id'] ?>">Ver anuncio</a>
+            <a class="btn-primary" href="modificar-anuncio.php?id=<?= (int) $anuncio['id'] ?>">Modificar anuncio</a>
             <a class="btn-primary" href="ver-fotos-privada.php?id=<?= (int) $anuncio['id'] ?>">Ver fotos</a>
             <a class="btn-primary" href="mensajes-anuncio.php?id=<?= (int) $anuncio['id'] ?>">Ver mensajes</a>
             <a class="btn-accent" href="anadir-foto.php?anuncio=<?= (int) $anuncio['id'] ?>">Añadir foto a este anuncio</a>
+            <a class="btn-danger" href="eliminar-anuncio.php?id=<?= (int) $anuncio['id'] ?>">Eliminar anuncio</a>
           </p>
         </article>
 <?php endforeach; ?>

@@ -91,6 +91,14 @@ $idAnuncioFicha = (int) $anuncio['id'];
             <a class="btn-accent" href="anadir-foto.php?anuncio=<?= $idAnuncioFicha ?>">
               <i class="fa-solid fa-camera" aria-hidden="true"></i> Añadir foto a anuncio
             </a>
+<?php if ((int) $anuncio['id_usuario'] === obtenerIdUsuarioActual()): ?>
+            <a class="btn-primary" href="modificar-anuncio.php?id=<?= $idAnuncioFicha ?>">
+              <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Modificar anuncio
+            </a>
+            <a class="btn-danger" href="eliminar-anuncio.php?id=<?= $idAnuncioFicha ?>">
+              <i class="fa-solid fa-trash" aria-hidden="true"></i> Eliminar anuncio
+            </a>
+<?php endif; ?>
             <a class="btn-primary" href="mensajes-anuncio.php?id=<?= $idAnuncioFicha ?>">
               <i class="fa-solid fa-envelope" aria-hidden="true"></i> Ver mensajes del anuncio
             </a>

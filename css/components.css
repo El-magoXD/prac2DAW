@@ -250,9 +250,10 @@ tbody tr:hover {
   font-weight: 700; /* Texto en negrita */
 }
 
-/* Propiedades comunes para enlaces estilizados como botones (.btn-primary y .btn-accent) */
+/* Propiedades comunes para enlaces estilizados como botones (.btn-primary, .btn-accent y .btn-danger) */
 .btn-primary,
-.btn-accent {
+.btn-accent,
+.btn-danger {
   display: inline-block; /* Permite que el enlace tenga dimensiones y relleno de botón */
   padding: 0.6rem 1.1rem; /* Espacio interior del botón-enlace */
   border: 0; /* Sin borde adicional */
@@ -260,11 +261,13 @@ tbody tr:hover {
   color: var(--color-on-primary); /* Texto en color blanco */
   font-weight: 700; /* Texto en negrita */
   text-decoration: none; /* Quita el subrayado típico de los enlaces */
+  cursor: pointer;
 }
 
-/* Estado al pasar el ratón sobre los botones-enlace (.btn-primary y .btn-accent) */
+/* Estado al pasar el ratón sobre los botones-enlace (.btn-primary, .btn-accent y .btn-danger) */
 .btn-primary:hover,
-.btn-accent:hover {
+.btn-accent:hover,
+.btn-danger:hover {
   background: var(--color-dark); /* Cambia el fondo al tono oscuro al pasar el ratón */
   color: var(--color-on-primary); /* Mantiene el texto en color blanco */
 }
@@ -277,6 +280,11 @@ tbody tr:hover {
 /* Botón-enlace con el color de acento (.btn-accent) */
 .btn-accent {
   background: var(--color-accent); /* Aplica el fondo terracota de acento */
+}
+
+/* Botón-enlace para acciones destructivas (.btn-danger) */
+.btn-danger {
+  background: var(--color-error); /* Aplica el fondo rojo de peligro */
 }
 
 /* Campo de formulario que no ha superado la validación de JavaScript (.campo-error) */
