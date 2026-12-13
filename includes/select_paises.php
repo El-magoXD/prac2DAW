@@ -8,7 +8,7 @@ $paisSeleccionadoActual = isset($paisSeleccionado) ? (string) $paisSeleccionado 
 $textoVacioPais = $textoOpcionVaciaPais ?? 'Selecciona un país';
 $esPaisObligatorio = !empty($paisObligatorio);
 ?>
-            <select id="<?= e($idSelectPais ?? 'pais') ?>" name="<?= e($nameSelectPais ?? 'pais') ?>"<?= $esPaisObligatorio ? ' required' : '' ?>>
+            <select id="<?= e($idSelectPais ?? 'pais') ?>" name="<?= e($nameSelectPais ?? 'pais') ?>">
               <option value=""><?= e($textoVacioPais) ?></option>
 <?php foreach ($listaPaises as $paisFila): ?>
               <option value="<?= (int) $paisFila['IdPais'] ?>" <?= $paisSeleccionadoActual === (string) $paisFila['IdPais'] ? 'selected' : '' ?>>

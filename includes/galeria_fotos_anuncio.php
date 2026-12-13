@@ -42,6 +42,13 @@ $idAnuncioGaleria = (int) $anuncioGaleria['id'];
             />
             <figcaption><?= e($fotoItem['alt']) ?></figcaption>
           </figure>
+<?php if ($esPrivada && empty($fotoItem['principal']) && !empty($fotoItem['id']) && (int) $anuncioGaleria['id_usuario'] === obtenerIdUsuarioActual()): ?>
+          <p>
+            <a class="btn-danger" href="eliminar-foto.php?id=<?= (int) $fotoItem['id'] ?>">
+              <i class="fa-solid fa-trash" aria-hidden="true"></i> Eliminar foto
+            </a>
+          </p>
+<?php endif; ?>
         </article>
 <?php endforeach; ?>
       </section>

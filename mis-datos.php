@@ -1,6 +1,6 @@
 <?php
 /**
- * Práctica 9 - Página "Mis datos" (mis-datos.php - parte privada).
+ * Práctica 9 y 10 - Página "Mis datos" (mis-datos.php - parte privada).
  * Muestra los datos actuales del usuario obtenidos de la tabla Usuarios utilizando
  * el mismo formulario común y las mismas validaciones que el registro de nuevo usuario.
  */
@@ -23,14 +23,19 @@ if (!empty($datosBD['FNacimiento'])) {
 }
 
 if (!empty($flashMisDatos)) {
-    $valoresUsuario = $flashMisDatos;
-    $valoresUsuario['foto_actual'] = $datosBD['Foto'] ?? '';
+    $valoresUsuario = [
+        'usuario'          => $flashMisDatos['usuario'] ?? ($datosBD['NomUsuario'] ?? ''),
+        'email'            => $flashMisDatos['email'] ?? ($datosBD['Email'] ?? ''),
+        'sexo'             => $flashMisDatos['sexo'] ?? (string) ($datosBD['Sexo'] ?? ''),
+        'fecha-nacimiento' => $flashMisDatos['fecha-nacimiento'] ?? $fechaFormateada,
+        'ciudad'           => $flashMisDatos['ciudad'] ?? ($datosBD['Ciudad'] ?? ''),
+        'pais'             => $flashMisDatos['pais'] ?? (string) ($datosBD['Pais'] ?? ''),
+        'foto_actual'      => $datosBD['Foto'] ?? '',
+    ];
     $erroresUsuario = $flashMisDatos;
 } else {
     $valoresUsuario = [
         'usuario'          => $datosBD['NomUsuario'] ?? obtenerUsuarioActual(),
-        'password'         => '',
-        'password2'        => '',
         'email'            => $datosBD['Email'] ?? '',
         'sexo'             => (string) ($datosBD['Sexo'] ?? ''),
         'fecha-nacimiento' => $fechaFormateada,
@@ -46,8 +51,8 @@ $modoFormularioUsuario = 'mis_datos';
       <section class="conBorde">
         <h2>Mis datos de usuario</h2>
         <p>
-          Consulta tus datos actuales registrados en el sistema.
-          El formulario comparte la misma estructura y validaciones que el formulario de registro.
+          Consulta o modifica tus datos registrados en el sistema.
+          Para guardar los cambios debes introducir tu contraseña actual por seguridad.
         </p>
         <ul>
           <li><strong>Fecha de incorporación:</strong> <?= e(formatearFechaBD($datosBD['FRegistro'] ?? '', true)) ?></li>
